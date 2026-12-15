@@ -167,13 +167,21 @@ function Get-ScheduledTaskState {
     return $states
 }
 
+function Get-ScheduledTaskConfigState {
+    param([string]$State)
+    if ($State -in @("Ready", "Running", "Queued", "Enabled")) {
+        return "Enabled"
+    }
+    return $State
+}
+
 $script:OptFeatureCache = $null
 
 function Get-OptionalFeatureState {
     [CmdletBinding()]
-    param([string]$FeatureName)
+    param([string]$FeatureName, [switch]$Refresh)
     
-    if ($null -eq $script:OptFeatureCache) {
+    if ($Refresh -or $null -eq $script:OptFeatureCache) {
         Write-Host "[DISM] Reading optional features..." -ForegroundColor Yellow
         $script:OptFeatureCache = @{}
         $dismOut = dism.exe /Online /Get-Features /English
@@ -199,9 +207,9 @@ $script:CapabilityCache = $null
 
 function Get-CapabilityState {
     [CmdletBinding()]
-    param([string]$FeatureName)
+    param([string]$FeatureName, [switch]$Refresh)
     
-    if ($null -eq $script:CapabilityCache) {
+    if ($Refresh -or $null -eq $script:CapabilityCache) {
         Write-Host "[DISM] Reading capabilities..." -ForegroundColor Yellow
         $script:CapabilityCache = @{}
         $dismOut = dism.exe /Online /Get-Capabilities /English
@@ -275,7 +283,7 @@ function Set-ServiceState {
 
 function Set-RegistryState {
     [CmdletBinding()]
-    param([string]$Hive, [string]$Path, [string]$Name, [string]$Type, [string]$Value, [string]$Action)
+    param([string]$Hive, [string]$Path, [string]$Name, [string]$Type, [object]$Value, [string]$Action)
     
     $beforeObj = Get-RegistryState -Hive $Hive -Path $Path -Name $Name
     $beforeValue = if ($null -ne $beforeObj) { $beforeObj.Value } else { $null }
@@ -303,25 +311,29 @@ function Set-RegistryState {
     $fullPath = Join-Path $actualHive $Path
 
     if ($Action -eq "DISABLE" -or $Action -eq "CONFIGURE") {
-        if ($beforeValue -ne $Value) {
-            Write-Verbose "[Registry] Writing $fullPath\$Name = $Value ($Type)"
+        $regType = $null
+        $targetValue = $Value
+        switch ($Type) {
+            "REG_DWORD" { $regType = "DWord"; $targetValue = [int]$Value }
+            "REG_QWORD" { $regType = "QWord"; $targetValue = [long]$Value }
+            "REG_BINARY" { $regType = "Binary"; $targetValue = [byte[]]$Value }
+            "REG_MULTI_SZ" { $regType = "MultiString"; $targetValue = [string[]]$Value }
+            "REG_EXPAND_SZ" { $regType = "ExpandString"; $targetValue = [string]$Value }
+            "REG_SZ" { $regType = "String"; $targetValue = [string]$Value }
+            default { throw "Unsupported registry value type: $Type" }
+        }
+        $needsWrite = ($null -eq $beforeObj) -or ($beforeObj.Type -ne $regType) -or
+            (-not (Test-StateEquals -Before $beforeValue -After $targetValue))
+        if ($needsWrite) {
+            Write-Verbose "[Registry] Writing $fullPath\$Name = $targetValue ($Type)"
             if (-not (Test-Path $fullPath)) {
                 New-Item -Path $fullPath -Force -ErrorAction Stop | Out-Null
             }
-            
-            # Map registry types.
-            $regType = "String"
-            if ($Type -eq "REG_DWORD") { $regType = "DWord"; $Value = [int]$Value }
-            elseif ($Type -eq "REG_QWORD") { $regType = "QWord"; $Value = [long]$Value }
-            elseif ($Type -eq "REG_BINARY") { $regType = "Binary"; $Value = [byte[]]$Value }
-            elseif ($Type -eq "REG_MULTI_SZ") { $regType = "MultiString" }
-            elseif ($Type -eq "REG_EXPAND_SZ") { $regType = "ExpandString" }
-            
-            Set-ItemProperty -Path $fullPath -Name $Name -Value $Value -Type $regType -ErrorAction Stop
-            $afterValue = $Value
+            Set-ItemProperty -Path $fullPath -Name $Name -Value $targetValue -Type $regType -ErrorAction Stop
+            $afterValue = $targetValue
         }
     } elseif ($Action -eq "REMOVE" -or $Action -eq "CLEAR") {
-        if ($beforeValue -ne $null) {
+        if ($null -ne $beforeObj) {
             Write-Verbose "[Registry] Removing $fullPath\$Name"
             Remove-ItemProperty -Path $fullPath -Name $Name -ErrorAction Stop
             $afterValue = $null
@@ -368,6 +380,10 @@ function Set-ScheduledTaskState {
                   Write-Verbose "[Task] Removing $path"
                   Unregister-ScheduledTask -TaskPath $task.TaskPath -TaskName $task.TaskName -Confirm:$false -ErrorAction Stop
                   $afterStates += "Absent"
+              } elseif ($Action -eq "ENABLE" -and $stateBefore -eq "Disabled") {
+                  Write-Verbose "[Task] Enabling $path"
+                  Enable-ScheduledTask -InputObject $task -ErrorAction Stop | Out-Null
+                  $afterStates += "Enabled"
               } else {
                   $afterStates += $configStateBefore
               }
@@ -421,23 +437,292 @@ function Set-CapabilityState {
 function Write-AuditLog {
     [CmdletBinding()]
     param(
-        [string]$LogPath,
-        [string]$Automation,
-        [object]$Locator,
-        [object]$Before,
-        [object]$After
+        [Parameter(Mandatory)][string]$LogPath,
+        [Parameter(Mandatory)][string]$Automation,
+        [Parameter(Mandatory)][object]$Locator,
+        [AllowNull()][object]$Before,
+        [AllowNull()][object]$After,
+        [ValidateSet('legacy', 'prepared', 'result')][string]$Event = 'legacy',
+        [string]$Session,
+        [string]$OperationId,
+        [ValidateSet('applied', 'failed')][string]$Status,
+        [string]$ErrorMessage
     )
     
-    $entry = [ordered]@{
-        automation = $Automation
-        locator = $Locator
-        before = $Before
-        after = $After
-        timestamp = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    if ($Event -ne 'legacy') {
+        if ([string]::IsNullOrWhiteSpace($Session)) { throw "A journal session id is required for '$Event' records." }
+        if ([string]::IsNullOrWhiteSpace($OperationId)) { throw "A journal operation id is required for '$Event' records." }
+    }
+    if ($Event -eq 'result' -and [string]::IsNullOrWhiteSpace($Status)) {
+        throw "A result status is required for result records."
     }
     
-    $json = $entry | ConvertTo-Json -Depth 5 -Compress
-    Add-Content -LiteralPath $LogPath -Value $json -Encoding UTF8 -ErrorAction Stop
+    $timestamp = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    $entry = [ordered]@{}
+    if ($Event -eq 'legacy') {
+        # Keep the original single-record format for compatibility with existing tools.
+        $entry['automation'] = $Automation
+        $entry['locator'] = $Locator
+        $entry['before'] = $Before
+        $entry['after'] = $After
+        $entry['timestamp'] = $timestamp
+    } else {
+        $entry['schema'] = 2
+        $entry['event'] = $Event
+        $entry['session'] = $Session
+        $entry['operation_id'] = $OperationId
+        $entry['automation'] = $Automation
+        $entry['locator'] = $Locator
+        $entry['before'] = $Before
+        $entry['after'] = $After
+        $entry['timestamp'] = $timestamp
+        if ($Event -eq 'result') {
+            $entry['status'] = $Status
+            if (-not [string]::IsNullOrWhiteSpace($ErrorMessage)) {
+                $entry['error'] = $ErrorMessage
+            }
+        }
+    }
+    
+    $json = $entry | ConvertTo-Json -Depth 8 -Compress
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $fs = $null
+    try {
+        $fs = New-Object System.IO.FileStream($LogPath, [System.IO.FileMode]::Append,
+            [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read, 4096,
+            [System.IO.FileOptions]::WriteThrough)
+        $bytes = $utf8.GetBytes($json + "`n")
+        $fs.Write($bytes, 0, $bytes.Length)
+        $fs.Flush($true)
+    } finally {
+        if ($fs) { $fs.Dispose() }
+    }
+}
+
+function New-JournalSessionId {
+    $stamp = [DateTime]::UtcNow.ToString("yyyyMMddTHHmmssZ")
+    $suffix = [guid]::NewGuid().ToString("N").Substring(0, 8)
+    return "s-$stamp-$suffix"
+}
+
+function Invoke-JournaledChange {
+    <#
+    .SYNOPSIS
+    Write a prepared record, perform one mutation and append its result.
+    The prepared record is durable before the mutation starts. If the process
+    stops between the two records, the operation remains incomplete and can be
+    inspected or restored.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$LogPath,
+        [Parameter(Mandatory)][string]$Session,
+        [Parameter(Mandatory)][string]$Automation,
+        [Parameter(Mandatory)][object]$Locator,
+        [AllowNull()][object]$Before,
+        [AllowNull()][object]$PlannedAfter,
+        [Parameter(Mandatory)][scriptblock]$Mutate,
+        [scriptblock]$ProbeAfter
+    )
+    
+    $operationId = [guid]::NewGuid().ToString("N")
+    Write-AuditLog -LogPath $LogPath -Automation $Automation -Locator $Locator -Before $Before -After $PlannedAfter -Event prepared -Session $Session -OperationId $operationId
+    
+    try {
+        $null = & $Mutate
+    } catch {
+        $failure = $_
+        $message = $failure.Exception.Message
+        $actual = $null
+        if ($ProbeAfter) {
+            try { $actual = & $ProbeAfter } catch { $actual = $null }
+        }
+        try {
+            Write-AuditLog -LogPath $LogPath -Automation $Automation -Locator $Locator -Before $Before -After $actual -Event result -Session $Session -OperationId $operationId -Status 'failed' -ErrorMessage $message
+        } catch {
+            throw "Mutation failed ($message) and the failure result could not be journaled: $($_.Exception.Message)"
+        }
+        throw $failure
+    }
+    
+    $actual = $PlannedAfter
+    if ($ProbeAfter) { $actual = & $ProbeAfter }
+    Write-AuditLog -LogPath $LogPath -Automation $Automation -Locator $Locator -Before $Before -After $actual -Event result -Session $Session -OperationId $operationId -Status 'applied'
+    return [PSCustomObject]@{
+        Before = $Before
+        After = $actual
+        OperationId = $operationId
+        Changed = (-not (Test-StateEquals -Before $Before -After $actual))
+    }
+}
+
+function Get-JournalOperations {
+    <#
+    .SYNOPSIS
+    Read a journal into logical operations. Legacy single records become
+    operations in the synthetic 'legacy' session.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$LogPath)
+    
+    $lines = @(Get-Content -LiteralPath $LogPath -Encoding UTF8 -ErrorAction Stop)
+    $operations = [ordered]@{}
+    $lineNumber = 0
+    
+    foreach ($line in $lines) {
+        $lineNumber++
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        $entry = $null
+        try {
+            $entry = $line | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            $id = "invalid-$lineNumber"
+            $operations[$id] = [PSCustomObject]@{
+                OperationId = $id; Session = 'invalid'; Order = $lineNumber;
+                Automation = $null; Locator = $null; Before = $null; After = $null;
+                PlannedAfter = $null; Status = 'invalid'; Error = "Malformed journal line $lineNumber"; IsLegacy = $false; Timestamp = $null
+            }
+            continue
+        }
+        if ($null -eq $entry -or $entry -isnot [System.Management.Automation.PSCustomObject]) {
+            $id = "invalid-$lineNumber"
+            $operations[$id] = [PSCustomObject]@{
+                OperationId = $id; Session = 'invalid'; Order = $lineNumber;
+                Automation = $null; Locator = $null; Before = $null; After = $null;
+                PlannedAfter = $null; Status = 'invalid'; Error = "Journal line $lineNumber is not an object"; IsLegacy = $false; Timestamp = $null
+            }
+            continue
+        }
+        
+        $hasEvent = $null -ne $entry.PSObject.Properties['event']
+        if (-not $hasEvent) {
+            if ($null -eq $entry.PSObject.Properties['automation'] -or $null -eq $entry.PSObject.Properties['locator']) {
+                $id = "invalid-$lineNumber"
+                $operations[$id] = [PSCustomObject]@{
+                    OperationId = $id; Session = 'invalid'; Order = $lineNumber;
+                    Automation = $null; Locator = $null; Before = $null; After = $null;
+                    PlannedAfter = $null; Status = 'invalid'; Error = "Legacy journal line $lineNumber has no automation or locator"; IsLegacy = $false; Timestamp = $null
+                }
+                continue
+            }
+            $id = "legacy-$lineNumber"
+            $operations[$id] = [PSCustomObject]@{
+                OperationId = $id; Session = 'legacy'; Order = $lineNumber;
+                Automation = $entry.automation; Locator = $entry.locator; Before = $entry.before; After = $entry.after;
+                PlannedAfter = $null; Status = 'legacy'; Error = $null; IsLegacy = $true; Timestamp = $entry.timestamp
+            }
+            continue
+        }
+        
+        $eventName = [string]$entry.event
+        $operationId = [string]$entry.operation_id
+        if ($eventName -in @('prepared', 'result') -and [string]::IsNullOrWhiteSpace($operationId)) {
+            $id = "invalid-$lineNumber"
+            $operations[$id] = [PSCustomObject]@{
+                OperationId = $id; Session = 'invalid'; Order = $lineNumber;
+                Automation = $null; Locator = $null; Before = $null; After = $null;
+                PlannedAfter = $null; Status = 'invalid'; Error = "Journal line $lineNumber has no operation_id"; IsLegacy = $false; Timestamp = $null
+            }
+            continue
+        }
+        
+        switch ($eventName) {
+            'prepared' {
+                if ($operations.Contains($operationId)) {
+                    $existing = $operations[$operationId]
+                    if ($existing.HasPrepared) {
+                        # Duplicate prepared records are ambiguous; keep the first and report later.
+                        continue
+                    }
+                    $existing.Automation = $entry.automation
+                    $existing.Locator = $entry.locator
+                    $existing.Before = $entry.before
+                    $existing.PlannedAfter = $entry.after
+                    if (-not $existing.HasResult) { $existing.After = $entry.after; $existing.Status = 'incomplete' }
+                    $existing.HasPrepared = $true
+                } else {
+                    $operations[$operationId] = [PSCustomObject]@{
+                        OperationId = $operationId; Session = [string]$entry.session; Order = $lineNumber;
+                        Automation = $entry.automation; Locator = $entry.locator; Before = $entry.before;
+                        After = $entry.after; PlannedAfter = $entry.after; Status = 'incomplete'; Error = $null;
+                        HasPrepared = $true; HasResult = $false; IsLegacy = $false; Timestamp = $entry.timestamp
+                    }
+                }
+            }
+            'result' {
+                $status = [string]$entry.status
+                if ($status -notin @('applied', 'failed')) {
+                    $id = "invalid-$lineNumber"
+                    $operations[$id] = [PSCustomObject]@{
+                        OperationId = $id; Session = 'invalid'; Order = $lineNumber;
+                        Automation = $null; Locator = $null; Before = $null; After = $null;
+                        PlannedAfter = $null; Status = 'invalid'; Error = "Journal line $lineNumber has an invalid result status"; IsLegacy = $false; Timestamp = $null
+                    }
+                    continue
+                }
+                if ($operations.Contains($operationId)) {
+                    $op = $operations[$operationId]
+                    $op.Status = $status
+                    $op.After = $entry.after
+                    $op.Error = $entry.error
+                    $op.HasResult = $true
+                    if (-not $op.Automation) { $op.Automation = $entry.automation }
+                    if (-not $op.Locator) { $op.Locator = $entry.locator }
+                    if ($null -eq $op.Before) { $op.Before = $entry.before }
+                    if (-not $op.Timestamp) { $op.Timestamp = $entry.timestamp }
+                } else {
+                    # A result without its prepared record can still be restored from its own fields.
+                    $operations[$operationId] = [PSCustomObject]@{
+                        OperationId = $operationId; Session = [string]$entry.session; Order = $lineNumber;
+                        Automation = $entry.automation; Locator = $entry.locator; Before = $entry.before;
+                        After = $entry.after; PlannedAfter = $null; Status = $status; Error = $entry.error;
+                        HasPrepared = $false; HasResult = $true; IsLegacy = $false; Timestamp = $entry.timestamp
+                    }
+                }
+            }
+            default {
+                $id = "invalid-$lineNumber"
+                $operations[$id] = [PSCustomObject]@{
+                    OperationId = $id; Session = 'invalid'; Order = $lineNumber;
+                    Automation = $null; Locator = $null; Before = $null; After = $null;
+                    PlannedAfter = $null; Status = 'invalid'; Error = "Unknown journal event '$eventName' on line $lineNumber"; IsLegacy = $false; Timestamp = $null
+                }
+            }
+        }
+    }
+    
+    return @($operations.Values)
+}
+
+function Get-JournalSessions {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$LogPath)
+    
+    $operations = @(Get-JournalOperations -LogPath $LogPath)
+    $sessions = [ordered]@{}
+    foreach ($op in $operations) {
+        $sid = if ([string]::IsNullOrWhiteSpace([string]$op.Session)) { 'invalid' } else { [string]$op.Session }
+        if (-not $sessions.Contains($sid)) {
+            $sessions[$sid] = [PSCustomObject]@{
+                Session = $sid; Operations = 0; Applied = 0; Failed = 0; Incomplete = 0;
+                Legacy = 0; Invalid = 0; FirstTimestamp = $null; LastTimestamp = $null
+            }
+        }
+        $s = $sessions[$sid]
+        $s.Operations = $s.Operations + 1
+        switch ([string]$op.Status) {
+            'applied' { $s.Applied = $s.Applied + 1 }
+            'failed' { $s.Failed = $s.Failed + 1 }
+            'incomplete' { $s.Incomplete = $s.Incomplete + 1 }
+            'legacy' { $s.Legacy = $s.Legacy + 1 }
+            default { $s.Invalid = $s.Invalid + 1 }
+        }
+        if ($op.Timestamp) {
+            if (-not $s.FirstTimestamp) { $s.FirstTimestamp = $op.Timestamp }
+            $s.LastTimestamp = $op.Timestamp
+        }
+    }
+    return @($sessions.Values)
 }
 
 function Test-StateEquals {

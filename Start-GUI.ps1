@@ -377,29 +377,130 @@ $btnPresetGaming.Add_Click({
     Apply-PresetState
 })
 
-# 8. Worker actions
-$btnAnalyze.Add_Click({
-    $txtLog.Text = "[Analyze] Starting pre-flight and drift audit...`r`n"
-    $window.Cursor = [System.Windows.Input.Cursors]::Wait
-    try {
-        $outPath = Join-Path $RootDir "tmp_out.txt"
-        $errPath = Join-Path $RootDir "tmp_err.txt"
-        $proc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$AnalyzePath`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath
-        $out = Get-Content $outPath -Raw -ErrorAction SilentlyContinue
-        $err = Get-Content $errPath -Raw -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $outPath, $errPath -ErrorAction SilentlyContinue
-        
-        $txtLog.Text = (@($out, $err) -join "`r`n").Trim()
-    } catch {
-        $txtLog.Text = "[Error] Failed to execute Analyze.ps1: " + $_.Exception.Message
-    } finally {
-        $window.Cursor = [System.Windows.Input.Cursors]::Arrow
+# 8. Worker actions (asynchronous, UI remains responsive)
+$script:GUIWorker = @{
+    Process = $null
+    Timer = $null
+    OutputTask = $null
+    ErrorTask = $null
+    Label = ''
+    Started = $null
+}
+
+function Set-WorkerButtons([bool]$Enabled) {
+    $btnAnalyze.IsEnabled = $Enabled
+    $btnApply.IsEnabled = $Enabled
+    $btnRestore.IsEnabled = $Enabled
+}
+
+function Stop-GuiWorker {
+    if ($script:GUIWorker.Timer) { $script:GUIWorker.Timer.Stop(); $script:GUIWorker.Timer = $null }
+    if ($script:GUIWorker.Process) {
+        try {
+            if (-not $script:GUIWorker.Process.HasExited) { $script:GUIWorker.Process.Kill() }
+        } catch { }
+        try { $script:GUIWorker.Process.Dispose() } catch { }
+        $script:GUIWorker.Process = $null
     }
+    $script:GUIWorker.OutputTask = $null
+    $script:GUIWorker.ErrorTask = $null
+}
+
+function Test-WorkerRunning {
+    return ($null -ne $script:GUIWorker.Process -and -not $script:GUIWorker.Process.HasExited)
+}
+
+function Start-GuiWorker([string]$Label, [string]$ScriptPath) {
+    if (Test-WorkerRunning) {
+        $txtLog.Text = "A command is already running. Wait for it to finish."
+        return
+    }
+    $escapedPath = $ScriptPath.Replace("'", "''")
+    $command = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '" + $escapedPath + "'"
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = "powershell.exe"
+    $startInfo.Arguments = '-NoProfile -ExecutionPolicy Bypass -Command "' + $command + '"'
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $startInfo.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $startInfo
+    try {
+        $null = $process.Start()
+        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        $errorTask = $process.StandardError.ReadToEndAsync()
+    } catch {
+        try { $process.Dispose() } catch { }
+        $txtLog.Text = "[Error] Failed to start " + $Label + ": " + $_.Exception.Message
+        return
+    }
+    $script:GUIWorker.Process = $process
+    $script:GUIWorker.OutputTask = $outputTask
+    $script:GUIWorker.ErrorTask = $errorTask
+    $script:GUIWorker.Label = $Label
+    $script:GUIWorker.Started = Get-Date
+    $txtLog.Text = "[" + $Label + "] Started." + [Environment]::NewLine
+    $txtStatus.Text = "Running " + $Label + "..."
+    $window.Cursor = [System.Windows.Input.Cursors]::Wait
+    Set-WorkerButtons $false
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(300)
+    $timer.Add_Tick({
+        $worker = $script:GUIWorker
+        if ($null -eq $worker.Process) {
+            if ($worker.Timer) { $worker.Timer.Stop(); $worker.Timer = $null }
+            return
+        }
+        if ($worker.Process.HasExited) {
+            $exitCode = $worker.Process.ExitCode
+            if ($worker.Timer) { $worker.Timer.Stop(); $worker.Timer = $null }
+            $out = ''
+            $err = ''
+            try { if ($worker.OutputTask.Wait(3000)) { $out = [string]$worker.OutputTask.Result } } catch { }
+            try { if ($worker.ErrorTask.Wait(3000)) { $err = [string]$worker.ErrorTask.Result } } catch { }
+            $text = (@($out, $err) -join [Environment]::NewLine).Trim()
+            if ($exitCode -ne 0) {
+                if ($text) { $text = "[Exit code: $exitCode]" + [Environment]::NewLine + $text } else { $text = "[Exit code: $exitCode]" }
+            } elseif (-not $text) {
+                $text = "Completed with exit code 0."
+            }
+            $txtLog.Text = $text
+            if ($exitCode -eq 0) { $txtStatus.Text = "Ready." } else { $txtStatus.Text = "Finished with errors (exit code $exitCode)." }
+            try { $worker.Process.Dispose() } catch { }
+            $worker.Process = $null
+            $worker.OutputTask = $null
+            $worker.ErrorTask = $null
+            $window.Cursor = [System.Windows.Input.Cursors]::Arrow
+            Set-WorkerButtons $true
+        } else {
+            $elapsed = [int]((Get-Date) - $worker.Started).TotalSeconds
+            $txtStatus.Text = "Running " + $worker.Label + "... " + $elapsed + "s"
+        }
+    })
+    $script:GUIWorker.Timer = $timer
+    $timer.Start()
+}
+
+$btnAnalyze.Add_Click({
+    Start-GuiWorker "Analyze" $AnalyzePath
 })
 
 $btnApply.Add_Click({
-    $selectedCount = ($compItems | Where-Object { $_.IsSelected }).Count
-    $resp = [System.Windows.MessageBox]::Show("Apply changes for $selectedCount selected component(s)?`r`nThis overwrites components.json, including hidden rows. App removal affects all users. Scripts and package removals cannot be undone here.", "Confirm Apply", "YesNo", "Question")
+    if (Test-WorkerRunning) {
+        $txtLog.Text = "A command is already running. Wait for it to finish."
+        return
+    }
+    $selectedItems = @($compItems | Where-Object { $_.IsSelected })
+    $selectedCount = $selectedItems.Count
+    $noRollbackItems = @($selectedItems | Where-Object { $_.Automation -in @("Appx", "Script") -or $_.ReversibleText -eq "No" })
+    $message = "Apply changes for " + $selectedCount + " selected component(s)?" + [Environment]::NewLine + "This overwrites components.json, including hidden rows. App removal affects all users. Scripts and package removals cannot be undone here."
+    if ($noRollbackItems.Count -gt 0) {
+        $message += [Environment]::NewLine + "Warning: " + $noRollbackItems.Count + " selected item(s) have no automatic rollback or only partial rollback. Review the Rollback column."
+    }
+    $resp = [System.Windows.MessageBox]::Show($message, "Confirm Apply", "YesNo", "Warning")
     if ($resp -ne "Yes") { return }
 
     # 1. Sync selections directly to $configData and write to components.json
@@ -417,44 +518,29 @@ $btnApply.Add_Click({
         return
     }
 
-    $txtLog.Text = "[Apply] Configuration saved to components.json. Applying changes...`r`n"
-    $window.Cursor = [System.Windows.Input.Cursors]::Wait
-    try {
-        $outPath = Join-Path $RootDir "tmp_out.txt"
-        $errPath = Join-Path $RootDir "tmp_err.txt"
-        $proc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ApplyPath`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath
-        $out = Get-Content $outPath -Raw -ErrorAction SilentlyContinue
-        $err = Get-Content $errPath -Raw -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $outPath, $errPath -ErrorAction SilentlyContinue
-
-        $txtLog.Text = (@($out, $err) -join "`r`n").Trim()
-    } catch {
-        $txtLog.Text = "[Error] Failed to execute Apply.ps1: " + $_.Exception.Message
-    } finally {
-        $window.Cursor = [System.Windows.Input.Cursors]::Arrow
-    }
+    Start-GuiWorker "Apply" $ApplyPath
 })
 
 $btnRestore.Add_Click({
+    if (Test-WorkerRunning) {
+        $txtLog.Text = "A command is already running. Wait for it to finish."
+        return
+    }
     $resp = [System.Windows.MessageBox]::Show("Replay the entire journal, newest first? This may overwrite later changes. Some actions cannot be restored.", "Confirm Restore", "YesNo", "Warning")
     if ($resp -ne "Yes") { return }
+    Start-GuiWorker "Restore" $RestorePath
+})
 
-    $txtLog.Text = "[Restore] Initiating LIFO rollback...`r`n"
-    $window.Cursor = [System.Windows.Input.Cursors]::Wait
-    try {
-        $outPath = Join-Path $RootDir "tmp_out.txt"
-        $errPath = Join-Path $RootDir "tmp_err.txt"
-        $proc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$RestorePath`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath
-        $out = Get-Content $outPath -Raw -ErrorAction SilentlyContinue
-        $err = Get-Content $errPath -Raw -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $outPath, $errPath -ErrorAction SilentlyContinue
-
-        $txtLog.Text = (@($out, $err) -join "`r`n").Trim()
-    } catch {
-        $txtLog.Text = "[Error] Failed to execute Restore.ps1: " + $_.Exception.Message
-    } finally {
-        $window.Cursor = [System.Windows.Input.Cursors]::Arrow
+$window.Add_Closing({
+    param($sender, $eventArgs)
+    if (Test-WorkerRunning) {
+        $resp = [System.Windows.MessageBox]::Show("A command is still running. Stop it and close the window?", "Command Running", "YesNo", "Warning")
+        if ($resp -ne "Yes") {
+            $eventArgs.Cancel = $true
+            return
+        }
     }
+    Stop-GuiWorker
 })
 
 # 9. Show Window with error fallback
