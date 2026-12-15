@@ -7,7 +7,7 @@
 RootModule = 'WinOptimizer.psm1'
 
 # Version number of this module.
-ModuleVersion = '1.0.0'
+ModuleVersion = '1.0.1'
 
 # Supported PSEditions
 # CompatiblePSEditions = @()
@@ -64,7 +64,7 @@ Description = 'BRT™ WinOptimizer state management for Windows 11'
 # NestedModules = @()
 
 # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
-FunctionsToExport = 'Invoke-PreFlightCheck', 'Get-*', 'Set-*', 'Mount-HKCU', 'Write-AuditLog', 'Test-StateEquals'
+FunctionsToExport = 'Invoke-PreFlightCheck', 'Invoke-JournaledChange', 'New-JournalSessionId', 'Get-*', 'Set-*', 'Mount-HKCU', 'Write-AuditLog', 'Test-StateEquals'
 
 # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
 CmdletsToExport = '*'
@@ -102,7 +102,7 @@ PrivateData = @{
         # IconUri = ''
 
         # ReleaseNotes of this module
-        # ReleaseNotes = ''
+        ReleaseNotes = '1.0.1: write-ahead journal with sessions and selective restore, corrected component identifiers and KEEP drift semantics, Windows 11 validation.'
 
         # Prerelease string of this module
         # Prerelease = ''
@@ -124,4 +124,3 @@ PrivateData = @{
 # DefaultCommandPrefix = ''
 
 }
-

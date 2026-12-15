@@ -31,7 +31,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Game Pass",
+            "note": "Xbox game licensing and service host for Game Pass and Store games. Availability varies with the installed Xbox app and account configuration.",
             "payload": {
                 "service_name": "GamingServices",
                 "target_start_type": "Automatic"
@@ -98,7 +98,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "DirectX / DirectPlay runtime for gaming compatibility.",
+            "note": "DirectX runtime components supplied by Windows and GPU drivers; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -152,22 +152,6 @@
             }
         },
         {
-            "id": "Microsoft.XboxApp",
-            "name": "Xbox Console Companion",
-            "subsystem": "App",
-            "type": "App",
-            "automation": "Appx",
-            "action": "KEEP",
-            "confidence": "High",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Deprecated Xbox Companion application.",
-            "payload": {
-                "package_name": "Microsoft.XboxApp"
-            }
-        },
-        {
             "id": "Microsoft.XboxGamingOverlay",
             "name": "Xbox Game Bar",
             "subsystem": "App",
@@ -178,7 +162,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Xbox gaming identity and authentication provider.",
+            "note": "Xbox Game Bar overlay for screen capture, widgets and performance monitoring.",
             "payload": {
                 "package_name": "Microsoft.XboxGamingOverlay"
             }
@@ -210,7 +194,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Game Pass",
+            "note": "Xbox app for PC Game Pass, cloud gaming and installed games.",
             "payload": {
                 "package_name": "Microsoft.GamingApp"
             }
@@ -362,30 +346,6 @@
             "payload": {
                 "service_name": "SCardSvr",
                 "target_start_type": "Disabled"
-            }
-        },
-        {
-            "id": "NFC",
-            "name": "NFC",
-            "subsystem": "DevicePolicy",
-            "type": "DevicePolicy",
-            "automation": "Registry",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": true,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Near Field Communication (NFC) device support.",
-            "payload": {
-                "values": [
-                    {
-                        "hive": "HKLM",
-                        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\NetCache",
-                        "name": "AllowNFC",
-                        "type": "REG_DWORD",
-                        "value": 0
-                    }
-                ]
             }
         },
         {
@@ -572,7 +532,7 @@
             "type": "Feature",
             "automation": "None",
             "action": "KEEP",
-            "confidence": "—",
+            "confidence": "High",
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
@@ -588,7 +548,7 @@
             "type": "Driver",
             "automation": "None",
             "action": "KEEP",
-            "confidence": "—",
+            "confidence": "Medium",
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
@@ -798,19 +758,19 @@
             }
         },
         {
-            "id": "Microsoft.Windows.Copilot",
-            "name": "Copilot",
+            "id": "Microsoft.Copilot",
+            "name": "Microsoft Copilot",
             "subsystem": "App",
             "type": "App",
             "automation": "Appx",
             "action": "KEEP",
-            "confidence": "Low",
+            "confidence": "Medium",
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Windows Copilot integration.",
+            "note": "Microsoft Copilot app for Windows (Microsoft.Copilot package). Not installed by default on the validated build; available from Microsoft Store.",
             "payload": {
-                "package_name": "Microsoft.Windows.Copilot"
+                "package_name": "Microsoft.Copilot"
             }
         },
         {
@@ -920,7 +880,7 @@
             "reversible": true,
             "side_effects": [],
             "depends_on": [],
-            "note": "Windows Mixed Reality VR/AR platform.",
+            "note": "Windows Mixed Reality platform. Not present in Windows 11 build 26300; retained for older releases.",
             "payload": {
                 "feature_name": "Microsoft-Windows-Holographic"
             }
@@ -952,7 +912,7 @@
             "reversible": true,
             "side_effects": [],
             "depends_on": [],
-            "note": "Legacy Windows Fax and Scan component.",
+            "note": "Legacy Windows Fax and Scan component. Not present in Windows 11 build 26300; retained for older releases.",
             "payload": {
                 "feature_name": "FaxServicesClientPackage"
             }
@@ -968,7 +928,7 @@
             "reversible": true,
             "side_effects": [],
             "depends_on": [],
-            "note": "Legacy Windows PowerShell 2.0 engine (vulnerable and deprecated).",
+            "note": "Legacy Windows PowerShell 2.0 engine (vulnerable and deprecated). Not present in Windows 11 build 26300; retained for older releases.",
             "payload": {
                 "feature_name": "MicrosoftWindowsPowerShellV2Root"
             }
@@ -984,7 +944,7 @@
             "reversible": true,
             "side_effects": [],
             "depends_on": [],
-            "note": "Internet Explorer Mode in Microsoft Edge for enterprise legacy web apps.",
+            "note": "Internet Explorer Mode optional feature for legacy web apps. Not present in Windows 11 build 26300; retained for older releases.",
             "payload": {
                 "feature_name": "Internet-Explorer-Optional-amd64"
             }
@@ -1086,19 +1046,19 @@
             }
         },
         {
-            "id": "Microsoft.ZuneVideo",
+            "id": "Microsoft.ZuneMusic",
             "name": "Media Player",
             "subsystem": "App",
             "type": "App",
             "automation": "Appx",
             "action": "KEEP",
-            "confidence": "Medium",
+            "confidence": "High",
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Modern Windows Media Player app.",
+            "note": "Modern Windows Media Player app (Microsoft.ZuneMusic package). Legacy Windows Media Player is a separate Windows capability.",
             "payload": {
-                "package_name": "Microsoft.ZuneVideo"
+                "package_name": "Microsoft.ZuneMusic"
             }
         },
         {
@@ -1254,7 +1214,7 @@
             }
         },
         {
-            "id": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CloudStore\\...\\PublishUserActivities",
+            "id": "HKCU\\Software\\Policies\\Microsoft\\Windows\\System\\PublishUserActivities",
             "name": "Activity History",
             "subsystem": "Setting",
             "type": "Setting",
@@ -1264,7 +1224,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Cross-device Activity History timeline synchronization.",
+            "note": "Disables publishing user activities to the Activity History timeline (policy PublishUserActivities).",
             "payload": {
                 "values": [
                     {
@@ -1346,7 +1306,7 @@
             "reversible": true,
             "side_effects": [],
             "depends_on": [],
-            "note": "Legacy Windows Fax service for physical telephone line faxing.",
+            "note": "Windows Fax service. Present only when the Fax and Scan optional feature is installed.",
             "payload": {
                 "service_name": "Fax",
                 "target_start_type": "Disabled"
@@ -1395,7 +1355,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Internet Printing Protocol (IPP) client network printing capability.",
+            "note": "IPP network printing capability. Not present on Windows 11 build 26300; current builds expose IPP printing as the Printing-Foundation-InternetPrinting-Client optional feature.",
             "payload": {
                 "feature_name": "Print.IPP~~~~0.0.1.0"
             }
@@ -1529,7 +1489,7 @@
             "reversible": true,
             "side_effects": [],
             "depends_on": [],
-            "note": "Windows Biometric Service for Hello PIN and fingerprint sensors.",
+            "note": "Windows Biometric Service for fingerprint, facial and iris authentication. Disabling can break Windows Hello biometrics.",
             "payload": {
                 "service_name": "WbioSrvc",
                 "target_start_type": "Disabled"
@@ -1555,8 +1515,8 @@
             }
         },
         {
-            "id": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser",
-            "name": "Application Experience",
+            "id": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser Exp",
+            "name": "Application Experience (Compatibility Appraiser Exp)",
             "subsystem": "ScheduledTask",
             "type": "ScheduledTask",
             "automation": "ScheduledTask",
@@ -1565,10 +1525,10 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Microsoft Compatibility Appraiser telemetry scheduler.",
+            "note": "Microsoft Compatibility Appraiser Exp scheduled task used for compatibility telemetry. The older task name was not present on the validated build.",
             "payload": {
                 "task_paths": [
-                    "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser"
+                    "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser Exp"
                 ]
             }
         },
@@ -1719,113 +1679,19 @@
             }
         },
         {
-            "id": "Windows Recall (Future Component)",
-            "name": "Windows Recall (Future Component)",
-            "subsystem": "Feature",
-            "type": "Feature",
-            "automation": "Manual",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Windows Recall AI semantic search framework.",
-            "payload": {
-                "instruction": "Manual action required"
-            }
-        },
-        {
-            "id": "Recall API",
-            "name": "Recall API",
-            "subsystem": "Feature",
-            "type": "Feature",
-            "automation": "Manual",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Windows Recall semantic AI API endpoints.",
-            "payload": {
-                "instruction": "Manual action required"
-            }
-        },
-        {
-            "id": "Recall Snapshots",
-            "name": "Recall Snapshots",
-            "subsystem": "Feature",
-            "type": "Feature",
-            "automation": "Manual",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Windows Recall AI semantic search framework.",
-            "payload": {
-                "instruction": "Manual action required"
-            }
-        },
-        {
-            "id": "Recall Index",
-            "name": "Recall Index",
-            "subsystem": "Feature",
-            "type": "Feature",
-            "automation": "Manual",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Windows Recall user activity vector database indexer.",
-            "payload": {
-                "instruction": "Manual action required"
-            }
-        },
-        {
-            "id": "Recall OCR",
-            "name": "Recall OCR",
-            "subsystem": "Feature",
-            "type": "Feature",
-            "automation": "Manual",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Windows Media OCR language recognition package.",
-            "payload": {
-                "instruction": "Manual action required"
-            }
-        },
-        {
-            "id": "Recall AI Models",
-            "name": "Recall AI Models",
-            "subsystem": "Feature",
-            "type": "Feature",
-            "automation": "Manual",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Windows Recall on-device neural processing models.",
-            "payload": {
-                "instruction": "Manual action required"
-            }
-        },
-        {
             "id": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI\\DisableAIDataAnalysis",
-            "name": "Recall Policies",
+            "name": "Recall Snapshots Policy",
             "subsystem": "Setting",
             "type": "Setting",
             "automation": "Registry",
             "action": "KEEP",
-            "confidence": "Low",
+            "confidence": "High",
             "reversible": true,
-            "side_effects": [],
+            "side_effects": [
+                "Setting value 1 deletes previously saved Recall snapshots."
+            ],
             "depends_on": [],
-            "note": "Policy disabling Windows AI snapshot recording and analysis.",
+            "note": "Turns off saving snapshots for use with Recall (policy DisableAIDataAnalysis). Supported on Windows 11 24H2 with KB5055627 and later.",
             "payload": {
                 "values": [
                     {
@@ -1836,22 +1702,6 @@
                         "value": 1
                     }
                 ]
-            }
-        },
-        {
-            "id": "Recall NPU Components",
-            "name": "Recall NPU Components",
-            "subsystem": "Feature",
-            "type": "Feature",
-            "automation": "Manual",
-            "action": "KEEP",
-            "confidence": "Low",
-            "reversible": false,
-            "side_effects": [],
-            "depends_on": [],
-            "note": "Windows Recall AI semantic search framework.",
-            "payload": {
-                "instruction": "Manual action required"
             }
         },
         {
@@ -1871,8 +1721,8 @@
             }
         },
         {
-            "id": "MicrosoftTeams",
-            "name": "Chat (Teams Chat)",
+            "id": "MSTeams",
+            "name": "Microsoft Teams",
             "subsystem": "App",
             "type": "App",
             "automation": "Appx",
@@ -1881,9 +1731,9 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Consumer Microsoft Teams chat integration on the taskbar.",
+            "note": "New Microsoft Teams desktop app (MSTeams package). Replaces the retired taskbar Chat integration.",
             "payload": {
-                "package_name": "MicrosoftTeams"
+                "package_name": "MSTeams"
             }
         },
         {
@@ -2285,7 +2135,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Microsoft Edge WebView2 runtime dependencies.",
+            "note": "WebView2 runtime dependencies installed with Edge and Windows; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2517,7 +2367,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Essential modern audio/video codec extension.",
+            "note": "HEIF image codec extension used by Photos and other apps.",
             "payload": {
                 "package_name": "Microsoft.HEIFImageExtension"
             }
@@ -2533,7 +2383,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Essential modern audio/video codec extension.",
+            "note": "HEVC (H.265) video codec extension.",
             "payload": {
                 "package_name": "Microsoft.HEVCVideoExtension"
             }
@@ -2549,7 +2399,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Essential modern audio/video codec extension.",
+            "note": "AV1 video codec extension.",
             "payload": {
                 "package_name": "Microsoft.AV1VideoExtension"
             }
@@ -2565,7 +2415,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Essential modern audio/video codec extension.",
+            "note": "VP9 and WebM video codec extensions.",
             "payload": {
                 "package_name": "Microsoft.VP9VideoExtensions"
             }
@@ -2581,7 +2431,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Essential modern audio/video codec extension.",
+            "note": "MPEG-2 video codec extension.",
             "payload": {
                 "package_name": "Microsoft.MPEG2VideoExtension"
             }
@@ -2685,7 +2535,7 @@
             "reversible": true,
             "side_effects": [],
             "depends_on": [],
-            "note": "Simple Network Management Protocol (SNMP) legacy service.",
+            "note": "Simple Network Management Protocol service and WMI provider. Not present in Windows 11 build 26300; retained for older releases.",
             "payload": {
                 "feature_name": "SNMP"
             }
@@ -2749,7 +2599,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Windows Update: None configuration setting.",
+            "note": "Windows Update servicing stack and orchestration. Required for security updates; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2781,7 +2631,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "BITS: None configuration setting.",
+            "note": "Background Intelligent Transfer Service used for background downloads, including Windows Update; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2797,7 +2647,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "RPC: None configuration setting.",
+            "note": "Remote Procedure Call runtime. Required for core Windows and application functionality; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2813,7 +2663,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Plug and Play: None configuration setting.",
+            "note": "Plug and Play device detection and driver coordination; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2829,7 +2679,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "COM / DCOM: None configuration setting.",
+            "note": "Component Object Model and Distributed COM infrastructure; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2845,7 +2695,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Cryptographic Services: None configuration setting.",
+            "note": "Cryptographic Services (CryptSvc). Required for trust, updates and security; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2861,7 +2711,7 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "Windows Installer: None configuration setting.",
+            "note": "Windows Installer service for MSI package installation and repair; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
             }
@@ -2877,9 +2727,121 @@
             "reversible": false,
             "side_effects": [],
             "depends_on": [],
-            "note": "WebView2 Runtime: None configuration setting.",
+            "note": "Microsoft Edge WebView2 runtime used by many applications; not managed by WinOptimizer.",
             "payload": {
                 "instruction": "Manual action required"
+            }
+        },
+        {
+            "id": "WSAIFabricSvc",
+            "name": "Windows AI Fabric Service",
+            "subsystem": "Service",
+            "type": "Service",
+            "automation": "Service",
+            "action": "KEEP",
+            "confidence": "High",
+            "reversible": false,
+            "side_effects": [
+                "Disabling can break Windows AI features such as Recall, Click to Do and other AI-backed experiences."
+            ],
+            "depends_on": [
+                "Windows AI components"
+            ],
+            "note": "Windows AI Fabric Service (WSAIFabricSvc). Provides AI component services to Windows apps and services; running by default.",
+            "payload": {
+                "service_name": "WSAIFabricSvc",
+                "target_start_type": "Automatic"
+            }
+        },
+        {
+            "id": "Recall",
+            "name": "Windows Recall",
+            "subsystem": "OptionalFeature",
+            "type": "OptionalFeature",
+            "automation": "OptionalFeature",
+            "action": "KEEP",
+            "confidence": "High",
+            "reversible": true,
+            "side_effects": [
+                "Removing the feature deletes Recall snapshots and component payload; a restart is required. Re-enabling may require Windows Update or installation media."
+            ],
+            "depends_on": [
+                "Windows AI Fabric Service",
+                "Copilot+ PC hardware"
+            ],
+            "note": "Windows Recall optional component. Availability depends on hardware, region and policy; enabling requires user consent.",
+            "payload": {
+                "feature_name": "Recall"
+            }
+        },
+        {
+            "id": "\\Microsoft\\Windows\\WindowsAI\\Recall\\PolicyConfiguration",
+            "name": "Recall Policy Configuration",
+            "subsystem": "ScheduledTask",
+            "type": "ScheduledTask",
+            "automation": "ScheduledTask",
+            "action": "KEEP",
+            "confidence": "High",
+            "reversible": true,
+            "side_effects": [
+                "Disabling may prevent scheduled Recall policy configuration. Re-enabling restores the task state."
+            ],
+            "depends_on": [
+                "Windows Recall"
+            ],
+            "note": "Scheduled task that applies Windows Recall policy configuration.",
+            "payload": {
+                "task_paths": [
+                    "\\Microsoft\\Windows\\WindowsAI\\Recall\\PolicyConfiguration"
+                ]
+            }
+        },
+        {
+            "id": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI\\AllowRecallEnablement",
+            "name": "Recall Availability Policy",
+            "subsystem": "Setting",
+            "type": "Setting",
+            "automation": "Registry",
+            "action": "KEEP",
+            "confidence": "High",
+            "reversible": true,
+            "side_effects": [
+                "Setting value 0 removes Recall bits and saved snapshots; a restart is required. Supported on Windows 11 24H2 with KB5055627 and later."
+            ],
+            "depends_on": [
+                "Windows Recall"
+            ],
+            "note": "Controls whether the Recall optional component is available (policy AllowRecallEnablement; 0 disables, 1 enables).",
+            "payload": {
+                "values": [
+                    {
+                        "hive": "HKLM",
+                        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+                        "name": "AllowRecallEnablement",
+                        "type": "REG_DWORD",
+                        "value": 0
+                    }
+                ]
+            }
+        },
+        {
+            "id": "Printing-Foundation-InternetPrinting-Client",
+            "name": "Internet Printing Client (IPP)",
+            "subsystem": "OptionalFeature",
+            "type": "OptionalFeature",
+            "automation": "OptionalFeature",
+            "action": "KEEP",
+            "confidence": "High",
+            "reversible": true,
+            "side_effects": [
+                "Disabling can prevent printing to IPP-based network printers."
+            ],
+            "depends_on": [
+                "Print Spooler"
+            ],
+            "note": "Internet Printing Protocol client optional feature; enabled by default on this build.",
+            "payload": {
+                "feature_name": "Printing-Foundation-InternetPrinting-Client"
             }
         }
     ]

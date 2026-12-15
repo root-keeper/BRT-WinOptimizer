@@ -85,10 +85,11 @@ foreach ($comp in $components) {
                 $currentState = Get-AppxState -PackageName $comp.payload.package_name
                 if ($comp.action -eq "REMOVE") {
                     $expectedState = "Absent"
+                    if ($currentState -ne $expectedState) { $drift = $true }
                 } else {
-                    $expectedState = "Installed"
+                    # KEEP has no install action, so presence is informational rather than a requirement.
+                    $expectedState = $currentState
                 }
-                if ($currentState -ne $expectedState) { $drift = $true }
             }
             "Service" {
                 $currentState = Get-ServiceState -ServiceName $comp.payload.service_name
@@ -125,9 +126,8 @@ foreach ($comp in $components) {
                     if ($currentState -match "Ready|Disabled|Running|Queued") { $drift = $true }
                     $expectedState = "Absent"
                 } else {
-                    # KEEP
-                    if ($currentState -contains "Absent") { $drift = $true }
-                    $expectedState = "Ready/Running/Disabled"
+                    # KEEP has no create action, so presence is informational rather than a requirement.
+                    $expectedState = "Current"
                 }
                 $currentState = $currentState -join ", "
             }
@@ -137,8 +137,8 @@ foreach ($comp in $components) {
                     $expectedState = "Disabled/Absent"
                     if ($currentState -eq "Enabled") { $drift = $true }
                 } else {
-                    $expectedState = "Enabled"
-                    if ($currentState -ne "Enabled") { $drift = $true }
+                    # KEEP has no enable action, so the current state is accepted.
+                    $expectedState = $currentState
                 }
             }
             "Capability" {
@@ -147,8 +147,8 @@ foreach ($comp in $components) {
                     $expectedState = "NotPresent/Absent"
                     if ($currentState -eq "Installed") { $drift = $true }
                 } else {
-                    $expectedState = "Installed"
-                    if ($currentState -ne "Installed") { $drift = $true }
+                    # KEEP has no install action, so the current state is accepted.
+                    $expectedState = $currentState
                 }
             }
             "Script" {
@@ -193,3 +193,5 @@ Write-Host "========================================="
 $reportContent = $report -join "`r`n"
 Set-Content -LiteralPath $ReportPath -Value $reportContent -Encoding UTF8 -ErrorAction Stop
 Write-Host "Report: $ReportPath"
+
+if ($stats.Errors -gt 0) { exit 1 }
